@@ -26,7 +26,7 @@ export default function VenueViewPage() {
   const { byTable, unseated } = checkInList(guests, arrangement);
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-10 bg-white px-6 py-16 print:gap-6 print:p-0">
+    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-10 bg-white px-6 py-16 dark:bg-black print:gap-6 print:p-0">
       <PageViewTracker event="venue_view_generated" />
       <div className="flex items-center justify-between">
         <VenueViewHeader wedding={demoWedding} generatedAt={new Date()} />
