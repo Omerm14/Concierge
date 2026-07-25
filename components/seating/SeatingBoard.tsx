@@ -7,6 +7,8 @@ import type { Guest, SeatingArrangement } from "@/lib/guests/types";
 import { track } from "@/lib/analytics/track";
 import { seatingReducer } from "@/lib/seating/reducer";
 import { proposeAutoSeat, undoAutoSeat, type AutoSeatProposal } from "@/lib/seating/autoSeatBoard";
+import { addTable, removeTable, renameTable, setCapacity } from "@/lib/seating/tables";
+import { AddTableForm } from "./AddTableForm";
 import { AutoSeatButton } from "./AutoSeatButton";
 import { AutoSeatReviewBanner } from "./AutoSeatReviewBanner";
 import { GuestChip } from "./GuestChip";
@@ -52,6 +54,50 @@ export function SeatingBoard({
     if (!proposal) return;
     setArrangement(undoAutoSeat(proposal));
     setProposal(null);
+  }
+
+  // These four use the functional setState form (not the closed-over
+  // `arrangement`) because TableCard's save button fires onRename and
+  // onSetCapacity back-to-back in one event: two plain-object setArrangement
+  // calls both derived from the same stale snapshot would let the second
+  // silently clobber the first's change.
+  function handleAddTable(label: string, capacity: number) {
+    setArrangement((prev) => {
+      const result = addTable(prev.tables, { label, capacity: Math.max(1, capacity || 1) });
+      return result.warnings.length === 0
+        ? { tables: result.tables, assignments: prev.assignments }
+        : prev;
+    });
+  }
+
+  function handleRenameTable(tableId: string, label: string) {
+    setArrangement((prev) => {
+      const result = renameTable(prev.tables, tableId, label);
+      return result.warnings.length === 0
+        ? { tables: result.tables, assignments: prev.assignments }
+        : prev;
+    });
+  }
+
+  function handleSetCapacity(tableId: string, capacity: number) {
+    setArrangement((prev) => {
+      const result = setCapacity(prev.tables, prev, tableId, Math.max(1, capacity || 1));
+      return { tables: result.tables, assignments: prev.assignments };
+    });
+  }
+
+  function handleRemoveTable(tableId: string) {
+    setArrangement((prev) => {
+      const result = removeTable(prev.tables, prev, tableId);
+      let assignments = prev.assignments;
+      for (const guestId of result.displacedGuestIds) {
+        assignments = seatingReducer({ tables: prev.tables, assignments }, {
+          type: "unassign",
+          guestId,
+        }).arrangement.assignments;
+      }
+      return { tables: result.tables, assignments };
+    });
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -139,7 +185,10 @@ export function SeatingBoard({
         <h2 id="tables-heading" className="text-lg font-medium text-black dark:text-zinc-50">
           Tables
         </h2>
-        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-2">
+          <AddTableForm onAdd={handleAddTable} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {arrangement.tables.map((table) => {
             const seatedGuests = Object.entries(arrangement.assignments)
               .filter(([, tableId]) => tableId === table.id)
@@ -154,6 +203,9 @@ export function SeatingBoard({
                 draggingGuestId={draggingGuestId}
                 onChipPointerDown={handlePointerDown}
                 onChipPointerUp={handlePointerUp}
+                onRename={handleRenameTable}
+                onSetCapacity={handleSetCapacity}
+                onRemove={handleRemoveTable}
               />
             );
           })}

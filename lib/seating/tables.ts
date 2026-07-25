@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { SeatingArrangement, Table } from "../guests/types";
 
 export type NewTableInput = Omit<Table, "id">;
@@ -43,7 +42,7 @@ export function addTable(tables: Table[], input: NewTableInput): TableMutationRe
     return { tables, warnings: ["Cannot add table: label is required"] };
   }
 
-  const table: Table = { ...input, label, id: randomUUID() };
+  const table: Table = { ...input, label, id: crypto.randomUUID() };
   return { tables: [...tables, table], warnings: [] };
 }
 
